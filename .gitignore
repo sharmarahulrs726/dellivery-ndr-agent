@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/
+*.tmp
+.freebuff/
+pilot/probe*.py
+pilot/analyze*.py
+pilot/out2.txt
+pilot/summary.txt
+pilot/uniq.txt
+pilot/pack.zip

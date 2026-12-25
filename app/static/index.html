@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dellivery · NDR Rescue Console</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --panel:#ffffff; --ink:#14202b; --muted:#64748b; --line:#e3e8ee;
+    --brand:#0f766e; --brand-2:#115e59; --accent:#f59e0b;
+    --green:#16a34a; --red:#dc2626; --blue:#2563eb; --violet:#7c3aed; --amber:#b45309;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  button{font:inherit;cursor:pointer;border:none;border-radius:8px;padding:8px 12px;background:#e8edf2;color:var(--ink)}
+  button:hover{filter:brightness(.97)}
+  button.primary{background:var(--brand);color:#fff}
+  button.danger{background:#fee2e2;color:#991b1b}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink);outline:none}
+  input:focus,select:focus,textarea:focus{border-color:#5eead4}
+  .topbar{height:58px;background:#0b3b38;color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;letter-spacing:.2px}
+  .logo .dot{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#2dd4bf,#f59e0b);display:grid;place-items:center;font-size:13px;color:#0b3b38;font-weight:800}
+  .topbar .spacer{flex:1}
+  .topbar .live{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.9}
+  .topbar .live i{width:8px;height:8px;border-radius:50%;background:#4ade80;display:inline-block;animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .topbar button{background:rgba(255,255,255,.12);color:#fff}
+  .topbar button:hover{background:rgba(255,255,255,.2)}
+  .metrics{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px;padding:12px 16px 4px}
+  .metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+  .metric .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric .v{font-size:21px;font-weight:700;margin-top:2px;line-height:1.1}
+  .metric .s{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric.good .v{color:var(--green)}
+  .metric.warn .v{color:var(--amber)}
+  .layout{display:grid;grid-template-columns:390px minmax(0,1fr);gap:12px;padding:10px 16px 16px;height:calc(100vh - 58px - 112px);min-height:520px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+  .filters{padding:10px;border-bottom:1px solid var(--line);display:grid;gap:8px;grid-template-columns:1fr 1fr}
+  .filters input[type=search]{grid-column:1/-1}
+  .filters .check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+  .list{flex:1;overflow:auto}
+  .conv{display:block;width:100%;text-align:left;background:#fff;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:11px 12px}
+  .conv:hover{background:#f8fafc}
+  .conv.sel{background:#ecfdf5;box-shadow:inset 3px 0 0 var(--brand)}
+  .conv .r1{display:flex;align-items:center;gap:8px}
+  .conv .brand{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .conv .awb{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+  .conv .r2{display:flex;align-items:center;gap:6px;margin-top:5px;flex-wrap:wrap}
+  .conv .preview{font-size:12.5px;color:#475569;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:#eef2f6;color:#475569;white-space:nowrap}
+  .badge.active{background:#dbeafe;color:#1d4ed8}
+  .badge.resolved{background:#dcfce7;color:#166534}
+  .badge.handed_to_ops{background:#fef3c7;color:#92400e}
+  .badge.opted_out{background:#ede9fe;color:#5b21b6}
+  .badge.closed{background:#f1f5f9;color:#64748b}
+  .badge.human{background:#ffe4e6;color:#9f1239}
+  .badge.good{background:#dcfce7;color:#166534}
+  .badge.bad{background:#fee2e2;color:#991b1b}
+  .badge.lang{background:#f0fdfa;color:#0f766e}
+  .empty{padding:30px 16px;color:var(--muted);text-align:center}
+  .detail{display:flex;flex-direction:column;min-height:0}
+  .detail-head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .detail-head .who{font-weight:700;font-size:16px}
+  .detail-head .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .detail-head .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .detail-body{display:grid;grid-template-columns:minmax(0,1fr) 330px;flex:1;min-height:0}
+  .chat-col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+  .msgs{flex:1;overflow:auto;padding:14px;background:#efeae2;display:flex;flex-direction:column;gap:8px}
+  .bubble{max-width:78%;padding:8px 10px 6px;border-radius:10px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px 1px rgba(0,0,0,.06);font-size:13.5px;position:relative}
+  .bubble.in{background:#fff;align-self:flex-start;border-top-left-radius:2px}
+  .bubble.out{background:#d9fdd3;align-self:flex-end;border-top-right-radius:2px}
+  .bubble.ops{background:#e0f2fe;border-top-left-radius:2px}
+  .bubble.reminder{background:#fff7ed}
+  .bubble .meta{font-size:10px;color:#64748b;text-align:right;margin-top:3px}
+  .bubble .tag{font-size:10px;font-weight:700;color:#0369a1;margin-bottom:2px;display:block}
+  .replybox{border-top:1px solid var(--line);padding:10px;display:flex;gap:8px;background:#fff}
+  .replybox textarea{flex:1;resize:none;height:42px;min-height:42px;max-height:110px}
+  .side{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px;font-size:12.5px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:10px 11px;background:#fff}
+  .card h4{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .kv{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+  .kv span:first-child{color:var(--muted)}
+  .kv span:last-child{text-align:right;font-weight:500;word-break:break-word}
+  .tl{position:relative;padding-left:14px;display:flex;flex-direction:column;gap:9px}
+  .tl:before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:var(--line)}
+  .tl .ev{position:relative}
+  .tl .ev:before{content:"";position:absolute;left:-13.5px;top:4px;width:8px;height:8px;border-radius:50%;background:#94a3b8;border:2px solid #fff}
+  .tl .ev.tms:before{background:#0ea5e9}
+  .tl .ev.ops:before{background:#f59e0b}
+  .tl .ev.agent:before{background:#10b981}
+  .tl .ev.fail:before{background:#ef4444}
+  .tl .ev .n{font-weight:600;font-size:12px}
+  .tl .ev .d{color:var(--muted);font-size:11.5px;word-break:break-word}
+  .tl .ev .t{color:#94a3b8;font-size:10.5px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;place-items:center;z-index:50}
+  .modal.open{display:grid}
+  .modal .box{background:#fff;border-radius:14px;padding:18px;width:min(480px,92vw);display:grid;gap:12px}
+  .modal h3{margin:0;font-size:16px}
+  .modal label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .checks{display:flex;flex-wrap:wrap;gap:10px}
+  .checks label{display:flex;align-items:center;gap:5px;color:var(--ink);font-size:13px;margin:0}
+  .modal .row{display:flex;gap:8px}
+  .modal .row > div{flex:1}
+  .modal .foot{display:flex;justify-content:flex-end;gap:8px}
+  @media (max-width:1200px){.metrics{grid-template-columns:repeat(5,minmax(0,1fr))}.detail-body{grid-template-columns:minmax(0,1fr) 280px}}
+  @media (max-width:900px){.layout{grid-template-columns:1fr;height:auto}.list{max-height:320px}.detail-body{grid-template-columns:1fr}.chat-col{border-right:none;border-bottom:1px solid var(--line)}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo"><span class="dot">D</span> Dellivery <span style="font-weight:400;opacity:.75">· NDR Rescue Console</span></div>
+    <div class="spacer"></div>
+    <div class="live"><i></i> Live · refreshes every 3s</div>
+    <button id="pollBtn" title="Pull open NDRs from the TMS (uses TMS_API_KEY configured on the server)">Refresh from TMS</button>
+    <button id="brandBtn">Brand config</button>
+  </div>
+
+  <div class="metrics" id="metrics">
+    <div class="metric"><div class="k">Conversations</div><div class="v" id="mTotal">–</div><div class="s">started</div></div>
+    <div class="metric"><div class="k">Contacted</div><div class="v" id="mContacted">–</div><div class="s">customer replied</div></div>
+    <div class="metric"><div class="k">Resolved</div><div class="v" id="mResolved">–</div><div class="s">outcome recorded</div></div>
+    <div class="metric good"><div class="k">Rescued</div><div class="v" id="mRescued">–</div><div class="s" id="mRescuedSub">re-attempt · address · prepaid</div></div>
+    <div class="metric good"><div class="k">Rescued %</div><div class="v" id="mRescuedPct">–</div><div class="s" id="mRescuedPctSub">of started</div></div>
+    <div class="metric warn"><div class="k">Needs ops</div><div class="v" id="mOps">–</div><div class="s" id="mReminders">reminders sent: –</div></div>
+    <div class="metric"><div class="k">RTO confirmed</div><div class="v" id="mRto">–</div><div class="s" id="mOptout">opted out: –</div></div>
+    <div class="metric"><div class="k">Median resolve</div><div class="v" id="mMedian">–</div><div class="s" id="mAvg">avg –</div></div>
+    <div class="metric"><div class="k">Cost / rescue</div><div class="v" id="mCost">–</div><div class="s" id="mCostSub">channel + LLM</div></div>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="filters">
+        <input type="search" id="fSearch" placeholder="Search AWB, brand, customer…">
+        <select id="fStatus">
+          <option value="">All status</option>
+          <option value="active">Active</option>
+          <option value="resolved">Resolved</option>
+          <option value="handed_to_ops">Needs ops</option>
+          <option value="human">Human takeover</option>
+          <option value="opted_out">Opted out</option>
+          <option value="closed">Closed</option>
+        </select>
+        <select id="fOutcome">
+          <option value="">All outcomes</option>
+          <option value="reattempt">Re-attempt</option>
+          <option value="address_update">Address fixed</option>
+          <option value="prepaid">Prepaid</option>
+          <option value="rto">RTO</option>
+          <option value="opt_out">Opted out</option>
+          <option value="no_reply">No reply</option>
+          <option value="close_politely">Closed politely</option>
+        </select>
+        <select id="fReason">
+          <option value="">All reasons</option>
+          <option value="CUSTOMER_NOT_REACHABLE">Not reachable</option>
+          <option value="ADDRESS_ISSUE">Address issue</option>
+          <option value="COD_NOT_READY">COD not ready</option>
+          <option value="CUSTOMER_REFUSED">Refused</option>
+          <option value="FUTURE_DELIVERY_REQUESTED">Future delivery</option>
+        </select>
+        <select id="fLang">
+          <option value="">All languages</option>
+          <option value="en">English</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="hi">हिन्दी</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+        <select id="fBrand"><option value="">All brands</option></select>
+        <label class="check" style="grid-column:1/-1"><input type="checkbox" id="fTakeover"> Human takeover only</label>
+      </div>
+      <div class="list" id="list"><div class="empty">Loading…</div></div>
+    </div>
+
+    <div class="panel detail" id="detail">
+      <div class="empty" style="margin:auto">Select a conversation to view the chat, timeline and take over.</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal" id="brandModal">
+    <div class="box">
+      <h3>Brand configuration <span style="font-weight:400;color:#64748b;font-size:12px">(G2: tone, allowed actions, languages)</span></h3>
+      <div class="row">
+        <div>
+          <label>Brand</label>
+          <select id="bSelect" style="width:100%"></select>
+        </div>
+        <div>
+          <label>Tone</label>
+          <select id="bTone" style="width:100%">
+            <option value="friendly">Friendly</option>
+            <option value="formal">Formal</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label>Allowed actions</label>
+        <div class="checks" id="bActions">
+          <label><input type="checkbox" value="reattempt">Re-attempt</label>
+          <label><input type="checkbox" value="address_update">Address update</label>
+          <label><input type="checkbox" value="prepaid">Prepaid</label>
+          <label><input type="checkbox" value="rto">RTO (return)</label>
+        </div>
+      </div>
+      <div>
+        <label>Languages</label>
+        <div class="checks" id="bLangs">
+          <label><input type="checkbox" value="en">English</label>
+          <label><input type="checkbox" value="hinglish">Hinglish</label>
+          <label><input type="checkbox" value="hi">Hindi</label>
+          <label><input type="checkbox" value="ta">Tamil</label>
+        </div>
+      </div>
+      <div class="foot">
+        <button id="bCancel">Close</button>
+        <button class="primary" id="bSave">Save brand config</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const STATUS_LABEL = {active:"Active", resolved:"Resolved", handed_to_ops:"Needs ops", opted_out:"Opted out", closed:"Closed", human:"Human takeover"};
+const ACTION_LABEL = {reattempt:"Re-attempt", address_update:"Address fixed", prepaid:"Prepaid", rto:"RTO", opt_out:"Opted out", no_reply:"No reply", close_politely:"Closed politely", redirect:"Off-topic", no_promise:"Discount refused"};
+const REASON_LABEL = {CUSTOMER_NOT_REACHABLE:"Not reachable", ADDRESS_ISSUE:"Address issue", COD_NOT_READY:"COD not ready", CUSTOMER_REFUSED:"Refused", FUTURE_DELIVERY_REQUESTED:"Future delivery"};
+
+let state = {selected:null, convs:[], detail:null, timer:null, brands:null, pendingSent:false};
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmtTime(iso){if(!iso)return"";const d=new Date(iso);if(isNaN(d))return"";return d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
+function fmtDur(sec){sec=Number(sec||0);if(sec<60)return Math.round(sec)+"s";if(sec<3600)return Math.floor(sec/60)+"m "+Math.round(sec%60)+"s";return Math.floor(sec/3600)+"h "+Math.round((sec%3600)/60)+"m";}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600);}
+async function api(path, opts={}){
+  const res = await fetch(path, {headers:{"Content-Type":"application/json", ...(opts.headers||{})}, ...opts});
+  let data = null; try{ data = await res.json(); }catch(e){}
+  if(!res.ok){ throw new Error((data && data.error && data.error.message) || ("HTTP "+res.status)); }
+  return data;
+}
+function qs(){
+  const p = new URLSearchParams();
+  const map = {status:"fStatus", outcome:"fOutcome", reason:"fReason", lang:"fLang", brand:"fBrand", q:"fSearch"};
+  for(const [k,id] of Object.entries(map)){ const v = $(id).value.trim(); if(v) p.set(k,v); }
+  if($("fTakeover").checked) p.set("takeover","1");
+  const s = p.toString(); return s ? "?"+s : "";
+}
+function badge(status){return `<span class="badge ${esc(status)}">${esc(STATUS_LABEL[status]||status)}</span>`;}
+function outcomeBadge(c){
+  const o = c.outcome_action || (["redirect","no_promise"].includes(c.last_intent) ? c.last_intent : null);
+  if(!o) return "";
+  const good = ["reattempt","address_update","prepaid"].includes(o);
+  return `<span class="badge ${good?"good":""}">${esc(ACTION_LABEL[o]||o)}</span>`;
+}
+
+async function loadMetrics(){
+  try{
+    const m = await api("/api/metrics");
+    $("mTotal").textContent = m.total;
+    $("mContacted").textContent = m.contacted;
+    $("mResolved").textContent = m.resolved;
+    $("mRescued").textContent = m.rescued;
+    $("mRescuedPct").textContent = (m.rescued_pct||0).toFixed(1)+"%";
+    $("mRescuedPctSub").textContent = "of started · "+(m.rescued_pct_of_contacted||0).toFixed(0)+"% of contacted";
+    $("mOps").textContent = m.handed_to_ops;
+    $("mReminders").textContent = "reminders sent: "+m.reminders_sent;
+    $("mRto").textContent = m.rto_confirmed;
+    $("mOptout").textContent = "opted out: "+m.opted_out;
+    $("mMedian").textContent = fmtDur(m.median_time_to_resolve_sec);
+    $("mAvg").textContent = "avg "+fmtDur(m.avg_time_to_resolve_sec);
+    const c = m.cost||{};
+    $("mCost").textContent = c.per_rescued_inr==null ? "–" : "₹"+Number(c.per_rescued_inr).toFixed(2);
+    $("mCostSub").textContent = `₹${Number(c.total_inr||0).toFixed(2)} total · LLM ₹${Number(c.llm_inr||0).toFixed(2)}`;
+  }catch(e){ console.error(e); }
+}
+
+async function loadList(){
+  try{
+    const data = await api("/api/conversations"+qs());
+    state.convs = data.conversations || [];
+    renderList();
+    // populate brand filter once
+    const sel = $("fBrand");
+    if(sel.options.length === 1){
+      const brands = [...new Set(state.convs.map(c=>c.brand).filter(Boolean))].sort();
+      for(const b of brands){ const o=document.createElement("option"); o.value=b; o.textContent=b; sel.appendChild(o); }
+    }
+  }catch(e){ console.error(e); }
+}
+
+function renderList(){
+  const el = $("list");
+  if(!state.convs.length){ el.innerHTML = '<div class="empty">No conversations match these filters.</div>'; return; }
+  el.innerHTML = state.convs.map(c=>{
+    const sel = c.id===state.selected ? " sel" : "";
+    const last = c.last_message||{};
+    const who = last.role==="customer" ? "Customer" : last.role==="ops" ? "Ops" : last.role==="agent" ? "Agent" : "";
+    return `<button class="conv${sel}" data-id="${esc(c.id)}">
+      <div class="r1"><span class="brand">${esc(c.brand||"")} · ${esc(c.item_name||"order")}</span><span class="awb" style="margin-left:auto">${esc(c.awb||"")}</span></div>
+      <div class="r2">${badge(c.status)}${outcomeBadge(c)}<span class="badge lang">${esc(c.lang||"en")}</span><span class="badge">${esc(REASON_LABEL[c.reason_code]||c.reason_code||"")}</span></div>
+      <div class="preview">${who?esc(who)+": ":""}${esc(last.text||"No messages yet")}</div>
+    </button>`;
+  }).join("");
+  el.querySelectorAll(".conv").forEach(b=>b.addEventListener("click", ()=>selectConv(b.dataset.id)));
+}
+
+async function selectConv(id){
+  state.selected = id;
+  renderList();
+  await loadDetail(true);
+}
+
+async function loadDetail(){
+  if(!state.selected) return;
+  try{
+    const d = await api("/api/conversations/"+encodeURIComponent(state.selected));
+    state.detail = d;
+    renderDetail();
+  }catch(e){ toast(e.message); }
+}
+
+function renderDetail(){
+  const d = state.detail; if(!d) return;
+  const el = $("detail");
+  const typing = document.activeElement && document.activeElement.id === "replyInput";
+  if(typing) return;
+  const c = d.customer||{};
+  const ship = d.tms_shipment;
+  const tl = d.timeline||[];
+  const messages = d.messages||[];
+  el.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <div class="who">${esc(c.name||"Customer")} <span style="font-weight:400;color:#64748b;font-size:12px">${esc(c.phone||"")}</span></div>
+        <div class="sub">${esc(d.brand||"")} · AWB ${esc(d.awb||"")} · ${esc(REASON_LABEL[d.reason_code]||d.reason_code||"")} · ${esc(c.city||"")}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${badge(d.status)}${outcomeBadge(d)}<span class="badge lang">${esc(d.lang||"en")}</span></div>
+      <div class="actions">
+        <a href="/chat?c=${encodeURIComponent(d.id)}" target="_blank" rel="noopener"><button>Customer chat ↗</button></a>
+        ${d.takeover
+          ? `<button class="danger" id="btnRelease">Release to agent</button>`
+          : `<button class="primary" id="btnTakeover">Take over</button>`}
+        <button id="btnClose">Close conversation</button>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="chat-col">
+        <div class="msgs" id="msgs">${messages.map(m=>bubbleHtml(m)).join("") || '<div class="empty">No messages</div>'}</div>
+        <div class="replybox">
+          <textarea id="replyInput" placeholder="${d.takeover ? "Reply as human agent…" : "Take over to reply as a human agent"}" ${d.takeover ? "" : "disabled"}></textarea>
+          <button class="primary" id="btnSend" ${d.takeover ? "" : "disabled"}>Send</button>
+        </div>
+      </div>
+      <div class="side">
+        <div class="card">
+          <h4>Shipment (TMS)</h4>
+          ${ship ? `
+            <div class="kv"><span>Status</span><span>${esc(ship.status||"")}</span></div>
+            <div class="kv"><span>Next attempt</span><span>${ship.next_attempt ? esc(ship.next_attempt.date+" · "+ship.next_attempt.slot) : "—"}</span></div>
+            <div class="kv"><span>Payment</span><span>${esc(ship.payment_mode||"")}${ship.payment_link ? " · link sent" : ""}</span></div>
+            <div class="kv"><span>Opted out</span><span>${ship.opted_out ? "Yes" : "No"}</span></div>
+            <div class="kv"><span>Address</span><span>${esc((ship.address||{}).landmark||"—")} · ${esc((ship.address||{}).pincode||"")}</span></div>
+            <div class="kv"><span>City</span><span>${esc((ship.address||{}).city||"")}</span></div>
+          ` : `<div style="color:#64748b">${esc(d.tms_error||"TMS shipment not fetched")}</div>`}
+        </div>
+        <div class="card">
+          <h4>Outcome</h4>
+          ${d.outcome ? `
+            <div class="kv"><span>Action</span><span>${esc(ACTION_LABEL[d.outcome.action]||d.outcome.action)}</span></div>
+            ${d.outcome.date ? `<div class="kv"><span>Date</span><span>${esc(d.outcome.date)} · ${esc(d.outcome.slot||"")}</span></div>`:""}
+            ${d.outcome.pincode ? `<div class="kv"><span>Pincode</span><span>${esc(d.outcome.pincode)}</span></div>`:""}
+            ${d.outcome.landmark ? `<div class="kv"><span>Landmark</span><span>${esc(d.outcome.landmark)}</span></div>`:""}
+            ${d.outcome.payment_link ? `<div class="kv"><span>Payment link</span><span>${esc(d.outcome.payment_link)}</span></div>`:""}
+            <div class="kv"><span>TMS status</span><span>${esc(d.outcome.tms_status||"—")}</span></div>
+          ` : `<div style="color:#64748b">No final outcome yet${d.last_intent ? " · last: "+esc(ACTION_LABEL[d.last_intent]||d.last_intent) : ""}</div>`}
+          ${d.pending ? `<div class="kv" style="margin-top:6px"><span>Pending</span><span>${esc(d.pending.action||"")}${d.pending.slot ? " · "+esc(d.pending.slot):""}${d.pending.date ? " · "+esc(d.pending.date):""}</span></div>`:""}
+          <div class="kv"><span>Reminder</span><span>${d.reminder_sent ? "sent (one only)" : "not sent"}</span></div>
+        </div>
+        <div class="card">
+          <h4>Timeline · every event</h4>
+          <div class="tl">${tl.map(e=>{
+            const cls = e.source==="tms" ? "tms" : e.source==="ops" ? "ops" : (String(e.event||"").includes("fail") ? "fail" : "agent");
+            return `<div class="ev ${cls}"><div class="n">${esc(e.event||"")}</div>${e.detail?`<div class="d">${esc(e.detail)}</div>`:""}<div class="t">${esc(fmtTime(e.at))} · ${esc(e.source||"agent")}</div></div>`;
+          }).join("") || '<div style="color:#64748b">No events</div>'}</div>
+        </div>
+      </div>
+    </div>`;
+  const msgsEl = $("msgs"); if(msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
+  wiringDetail();
+}
+
+function bubbleHtml(m){
+  let cls = "in";
+  if(m.role==="customer") cls="out";
+  else if(m.role==="ops") cls="ops";
+  else if(m.kind==="reminder") cls="reminder";
+  const tag = m.role==="ops" ? '<span class="tag">Human agent</span>' : (m.kind==="reminder" ? '<span class="tag" style="color:#b45309">Reminder</span>' : "");
+  return `<div class="bubble ${cls}">${tag}${esc(m.text||"")}<div class="meta">${esc(fmtTime(m.at))}${m.role==="agent"?" · bot":""}</div></div>`;
+}
+
+function wiringDetail(){
+  const d = state.detail; if(!d) return;
+  const tt = $("btnTakeover"); if(tt) tt.onclick = async ()=>{
+    try{ await api("/api/conversations/"+encodeURIComponent(d.id)+"/takeover", {method:"POST", body:JSON.stringify({by:"ops"})}); toast("You have taken over this chat"); await loadDetail(); await loadList(); }
+    catch(e){ toast(e.message); }
+  };
+  const rl = $("btnRelease"); if(rl) rl.onclick = async ()=>{
+    try{ await api("/api/conversations/"+encodeURIComponent(d.id)+"/release", {method:"POST", body:"{}"}); toast("Released back to the agent"); await loadDetail(); await loadList(); }
+    catch(e){ toast(e.message); }
+  };
+  const cl = $("btnClose"); if(cl) cl.onclick = async ()=>{
+    try{ await api("/api/conversations/"+encodeURIComponent(d.id)+"/close", {method:"POST", body:JSON.stringify({reason:"closed by ops"})}); toast("Conversation closed"); await loadDetail(); await loadList(); await loadMetrics(); }
+    catch(e){ toast(e.message); }
+  };
+  const send = $("btnSend"); const input = $("replyInput");
+  const doSend = async ()=>{
+    const text = input.value.trim(); if(!text) return;
+    try{
+      await api("/api/conversations/"+encodeURIComponent(d.id)+"/reply", {method:"POST", body:JSON.stringify({text})});
+      input.value=""; await loadDetail(); await loadList(); await loadMetrics();
+    }catch(e){ toast(e.message); }
+  };
+  if(send) send.onclick = doSend;
+  if(input) input.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doSend(); } });
+}
+
+async function refresh(){
+  await loadMetrics();
+  await loadList();
+  await loadDetail();
+}
+
+// Brand config modal
+async function openBrands(){
+  try{
+    const data = await api("/api/brands");
+    state.brands = data;
+    const sel = $("bSelect");
+    const names = ["_default", ...(data.brands||[])];
+    sel.innerHTML = names.map(n=>`<option value="${esc(n)}">${n==="_default" ? "Default (all brands)" : esc(n)}</option>`).join("");
+    fillBrandForm(); $("brandModal").classList.add("open");
+  }catch(e){ toast(e.message); }
+}
+function fillBrandForm(){
+  const b = $("bSelect").value;
+  const cfg = b==="_default" ? (state.brands.default||{}) : ((state.brands.configs||{})[b]||state.brands.default||{});
+  $("bTone").value = cfg.tone || "friendly";
+  document.querySelectorAll("#bActions input").forEach(i=>i.checked=(cfg.allowed_actions||[]).includes(i.value));
+  document.querySelectorAll("#bLangs input").forEach(i=>i.checked=(cfg.languages||[]).includes(i.value));
+}
+async function saveBrand(){
+  const b = $("bSelect").value;
+  const payload = {
+    tone: $("bTone").value,
+    allowed_actions: [...document.querySelectorAll("#bActions input:checked")].map(i=>i.value),
+    languages: [...document.querySelectorAll("#bLangs input:checked")].map(i=>i.value),
+  };
+  try{
+    await api("/api/brands/"+encodeURIComponent(b), {method:"PUT", body:JSON.stringify(payload)});
+    toast("Brand config saved"); $("brandModal").classList.remove("open");
+    await openBrandsKeep();
+  }catch(e){ toast(e.message); }
+}
+async function openBrandsKeep(){ state.brands = await api("/api/brands"); }
+
+$("brandBtn").onclick = openBrands;
+$("bSelect").onchange = fillBrandForm;
+$("bCancel").onclick = ()=>$("brandModal").classList.remove("open");
+$("bSave").onclick = saveBrand;
+$("pollBtn").onclick = async ()=>{
+  $("pollBtn").disabled = true; $("pollBtn").textContent = "Polling…";
+  try{ const r = await api("/api/admin/poll", {method:"POST", body:"{}"}); toast(`Fetched ${r.fetched} NDRs, started ${r.created} new conversations`); await refresh(); }
+  catch(e){ toast(e.message); }
+  finally{ $("pollBtn").disabled=false; $("pollBtn").textContent="Refresh from TMS"; }
+};
+["fStatus","fOutcome","fReason","fLang","fBrand","fTakeover"].forEach(id=>$(id).addEventListener("change", ()=>{ loadList(); loadDetail(); }));
+let searchTimer=null;
+$("fSearch").addEventListener("input", ()=>{ clearTimeout(searchTimer); searchTimer=setTimeout(loadList,250); });
+
+refresh();
+state.timer = setInterval(()=>{ if(!document.hidden) refresh(); }, 3000);
+</script>
+</body>
+</html>

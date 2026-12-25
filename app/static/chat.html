@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dellivery customer chat</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans",Arial,sans-serif;background:#d7dbd5;display:flex;justify-content:center;align-items:stretch}
+  .phone{width:100%;max-width:520px;background:#efeae2;display:flex;flex-direction:column;height:100vh;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  .head{background:#075e54;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:11px;flex-shrink:0}
+  .avatar{width:40px;height:40px;border-radius:50%;background:#25d366;color:#075e54;display:grid;place-items:center;font-weight:800;font-size:17px;flex-shrink:0}
+  .head .name{font-weight:600;font-size:15.5px;line-height:1.2}
+  .head .sub{font-size:11.5px;opacity:.85;margin-top:2px}
+  .head .back{font-size:20px;opacity:.9;margin-right:2px}
+  .banner{padding:8px 14px;font-size:12.5px;background:#fff8e1;color:#92400e;border-bottom:1px solid #f1e3b8;display:none}
+  .banner.show{display:block}
+  .msgs{flex:1;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:6px;
+    background-color:#e5ded6;background-image:radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px);background-size:18px 18px}
+  .day{align-self:center;font-size:11px;color:#667781;background:#fff;border-radius:7px;padding:3px 10px;margin:4px 0 6px;box-shadow:0 1px 1px rgba(0,0,0,.05)}
+  .row{display:flex;margin:1px 0}
+  .row.out{justify-content:flex-end}
+  .bubble{max-width:82%;padding:7px 10px 6px;border-radius:8px;font-size:14px;line-height:1.38;white-space:pre-wrap;word-wrap:break-word;position:relative;box-shadow:0 1px 1px rgba(0,0,0,.1)}
+  .row.in .bubble{background:#fff;border-top-left-radius:1px}
+  .row.out .bubble{background:#d9fdd3;border-top-right-radius:1px}
+  .row.ops .bubble{background:#dbeafe;border-top-left-radius:1px}
+  .bubble .meta{font-size:10px;color:#667781;text-align:right;margin-top:2px;user-select:none}
+  .bubble .sender{font-size:10.5px;font-weight:700;color:#075e54;margin-bottom:2px}
+  .typing{display:none;padding:0 14px 6px;color:#667781;font-size:12px}
+  .typing.show{display:block}
+  .composer{display:flex;gap:8px;padding:9px 10px;background:#f0f0f0;flex-shrink:0;align-items:flex-end}
+  .composer textarea{flex:1;border:none;border-radius:20px;padding:10px 14px;font:inherit;resize:none;height:42px;max-height:110px;outline:none;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .composer button{width:44px;height:44px;border-radius:50%;border:none;background:#00a884;color:#fff;font-size:18px;cursor:pointer;display:grid;place-items:center;flex-shrink:0}
+  .composer button:disabled{opacity:.5;cursor:not-allowed}
+  .hint{text-align:center;color:#667781;font-size:12px;padding:18px}
+  @media (max-width:540px){ .phone{max-width:none} }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="head">
+    <span class="back">←</span>
+    <div class="avatar" id="avatar">D</div>
+    <div>
+      <div class="name" id="chatName">Dellivery support</div>
+      <div class="sub" id="chatSub">online</div>
+    </div>
+  </div>
+  <div class="banner" id="banner"></div>
+  <div class="msgs" id="msgs"><div class="hint">Loading conversation…</div></div>
+  <div class="typing" id="typing">Agent is typing…</div>
+  <div class="composer">
+    <textarea id="input" placeholder="Type a message" rows="1"></textarea>
+    <button id="send" title="Send">➤</button>
+  </div>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const cid = params.get("c") || params.get("conversation_id") || "";
+const $ = (id)=>document.getElementById(id);
+let lastCount = -1, sending = false, chat = null;
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmtTime(iso){if(!iso)return"";const d=new Date(iso);if(isNaN(d))return"";return d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
+function dayLabel(iso){const d=new Date(iso);if(isNaN(d))return"";const today=new Date();const same=d.toDateString()===today.toDateString();return same?"Today":d.toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"});}
+
+async function load(){
+  if(!cid){ $("msgs").innerHTML = '<div class="hint">Open this page with ?c=CONVERSATION_ID (links come from the ops console or the eval hook).</div>'; return; }
+  try{
+    const res = await fetch("/api/chat/"+encodeURIComponent(cid));
+    if(!res.ok){ const e = await res.json().catch(()=>({})); throw new Error((e.error&&e.error.message)||("HTTP "+res.status)); }
+    chat = await res.json();
+  }catch(e){ $("msgs").innerHTML = '<div class="hint">'+esc(e.message)+'</div>'; return; }
+  document.title = (chat.brand||"Dellivery")+" support";
+  $("chatName").textContent = (chat.brand||"Dellivery")+" support";
+  $("avatar").textContent = (chat.brand||"D").slice(0,1).toUpperCase();
+  $("chatSub").textContent = chat.takeover ? "human agent is online" : "online · usually replies instantly";
+  const banner = $("banner");
+  if(chat.closed){ banner.textContent = "This conversation is closed."; banner.classList.add("show"); }
+  else if(chat.takeover){ banner.textContent = "A human agent from the ops team has joined this chat."; banner.classList.add("show"); }
+  else { banner.classList.remove("show"); }
+  $("input").disabled = !!chat.closed;
+  $("send").disabled = !!chat.closed;
+
+  const msgs = chat.messages || [];
+  if(msgs.length === lastCount) return;
+  lastCount = msgs.length;
+  const el = $("msgs");
+  let html = "", prevDay = "";
+  for(const m of msgs){
+    const day = dayLabel(m.at);
+    if(day && day !== prevDay){ html += `<div class="day">${esc(day)}</div>`; prevDay = day; }
+    const isOut = m.role === "customer";
+    const cls = isOut ? "out" : (m.sender === "ops" ? "ops" : "in");
+    const sender = m.sender === "ops" ? '<div class="sender">Human agent</div>' : "";
+    html += `<div class="row ${cls}"><div class="bubble">${sender}${esc(m.text||"")}<div class="meta">${esc(fmtTime(m.at))}${isOut ? " ✓✓" : ""}</div></div></div>`;
+  }
+  el.innerHTML = html || '<div class="hint">No messages yet.</div>';
+  el.scrollTop = el.scrollHeight;
+}
+
+async function send(){
+  const input = $("input");
+  const text = input.value.trim();
+  if(!text || sending || !cid) return;
+  sending = true;
+  input.value = ""; input.style.height = "42px";
+  // optimistic bubble
+  const el = $("msgs");
+  const row = document.createElement("div");
+  row.className = "row out";
+  row.innerHTML = `<div class="bubble">${esc(text)}<div class="meta">now ✓✓</div></div>`;
+  el.appendChild(row); el.scrollTop = el.scrollHeight;
+  $("typing").classList.add("show");
+  try{
+    const res = await fetch("/api/chat/"+encodeURIComponent(cid)+"/messages", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text})});
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error((data.error&&data.error.message)||("HTTP "+res.status));
+    lastCount = -1; // force re-render with persisted messages
+    await load();
+  }catch(e){
+    alert(e.message || "Could not send message");
+  }finally{
+    sending = false; $("typing").classList.remove("show");
+  }
+}
+
+$("send").onclick = send;
+$("input").addEventListener("keydown", (e)=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); send(); } });
+$("input").addEventListener("input", (e)=>{ e.target.style.height="42px"; e.target.style.height=Math.min(e.target.scrollHeight,110)+"px"; });
+
+load();
+setInterval(()=>{ if(!document.hidden) load(); }, 2000);
+</script>
+</body>
+</html>

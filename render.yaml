@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: dellivery-ndr-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.server
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: EVAL_ENABLED
+        value: "1"
+      - key: STORE_PATH
+        value: /opt/render/project/src/data/store.json
+      - key: REMINDER_DELAY_SECONDS
+        value: "900"
+      - key: CHANNEL_COST_INR
+        value: "0.40"
+      - key: LLM_COST_INR
+        value: "0.0"
+      - key: TMS_API_KEY
+        sync: false
+      - key: POLL_ENABLED
+        value: "1"
+      - key: WEBHOOK_URL
+        sync: false
